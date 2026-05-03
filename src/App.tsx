@@ -7,12 +7,48 @@ import "./App.css";
 import { SkinViewer, IdleAnimation } from "skinview3d";
 
 const PARTS = [
-  { id: "head_front", label: "Head - Front", w: 8, h: 8, tx: 8, ty: 8 },
+  // Head
   { id: "head_top", label: "Head - Top", w: 8, h: 8, tx: 8, ty: 0 },
+  { id: "head_bottom", label: "Head - Bottom", w: 8, h: 8, tx: 16, ty: 0 },
+  { id: "head_right", label: "Head - Right", w: 8, h: 8, tx: 0, ty: 8 },
+  { id: "head_front", label: "Head - Front", w: 8, h: 8, tx: 8, ty: 8 },
+  { id: "head_left", label: "Head - Left", w: 8, h: 8, tx: 16, ty: 8 },
+  { id: "head_back", label: "Head - Back", w: 8, h: 8, tx: 24, ty: 8 },
+  // Torso
+  { id: "torso_top", label: "Torso - Top", w: 8, h: 4, tx: 20, ty: 16 },
+  { id: "torso_bottom", label: "Torso - Bottom", w: 8, h: 4, tx: 28, ty: 16 },
+  { id: "torso_right", label: "Torso - Right", w: 4, h: 12, tx: 16, ty: 20 },
   { id: "torso_front", label: "Torso - Front", w: 8, h: 12, tx: 20, ty: 20 },
+  { id: "torso_left", label: "Torso - Left", w: 4, h: 12, tx: 28, ty: 20 },
   { id: "torso_back", label: "Torso - Back", w: 8, h: 12, tx: 32, ty: 20 },
+  // Right Arm
+  { id: "arm_right_top", label: "Right Arm - Top", w: 4, h: 4, tx: 44, ty: 16 },
+  { id: "arm_right_bottom", label: "Right Arm - Bottom", w: 4, h: 4, tx: 48, ty: 16 },
+  { id: "arm_right_right", label: "Right Arm - Right", w: 4, h: 12, tx: 40, ty: 20 },
   { id: "arm_right_front", label: "Right Arm - Front", w: 4, h: 12, tx: 44, ty: 20 },
+  { id: "arm_right_left", label: "Right Arm - Left", w: 4, h: 12, tx: 48, ty: 20 },
+  { id: "arm_right_back", label: "Right Arm - Back", w: 4, h: 12, tx: 52, ty: 20 },
+  // Right Leg
+  { id: "leg_right_top", label: "Right Leg - Top", w: 4, h: 4, tx: 4, ty: 16 },
+  { id: "leg_right_bottom", label: "Right Leg - Bottom", w: 4, h: 4, tx: 8, ty: 16 },
+  { id: "leg_right_right", label: "Right Leg - Right", w: 4, h: 12, tx: 0, ty: 20 },
   { id: "leg_right_front", label: "Right Leg - Front", w: 4, h: 12, tx: 4, ty: 20 },
+  { id: "leg_right_left", label: "Right Leg - Left", w: 4, h: 12, tx: 8, ty: 20 },
+  { id: "leg_right_back", label: "Right Leg - Back", w: 4, h: 12, tx: 12, ty: 20 },
+  // Left Arm
+  { id: "arm_left_top", label: "Left Arm - Top", w: 4, h: 4, tx: 36, ty: 48 },
+  { id: "arm_left_bottom", label: "Left Arm - Bottom", w: 4, h: 4, tx: 40, ty: 48 },
+  { id: "arm_left_right", label: "Left Arm - Right", w: 4, h: 12, tx: 32, ty: 52 },
+  { id: "arm_left_front", label: "Left Arm - Front", w: 4, h: 12, tx: 36, ty: 52 },
+  { id: "arm_left_left", label: "Left Arm - Left", w: 4, h: 12, tx: 40, ty: 52 },
+  { id: "arm_left_back", label: "Left Arm - Back", w: 4, h: 12, tx: 44, ty: 52 },
+  // Left Leg
+  { id: "leg_left_top", label: "Left Leg - Top", w: 4, h: 4, tx: 20, ty: 48 },
+  { id: "leg_left_bottom", label: "Left Leg - Bottom", w: 4, h: 4, tx: 24, ty: 48 },
+  { id: "leg_left_right", label: "Left Leg - Right", w: 4, h: 12, tx: 16, ty: 52 },
+  { id: "leg_left_front", label: "Left Leg - Front", w: 4, h: 12, tx: 20, ty: 52 },
+  { id: "leg_left_left", label: "Left Leg - Left", w: 4, h: 12, tx: 24, ty: 52 },
+  { id: "leg_left_back", label: "Left Leg - Back", w: 4, h: 12, tx: 28, ty: 52 },
 ];
 
 function App() {
@@ -157,19 +193,23 @@ function App() {
           <p>K-Means Pixelization & Assembly</p>
         </div>
 
-        <label className={`upload-box ${imgSrc ? 'has-image' : ''}`}>
-          <input type="file" accept="image/*" onChange={onSelectFile} style={{ display: 'none' }} />
-          {!imgSrc ? (
-            <>
-              <Upload className="icon" size={32} />
-              <p>Click or Drag to Upload Texture Image</p>
-            </>
-          ) : (
+        {!imgSrc ? (
+          <label className="upload-box">
+            <input type="file" accept="image/*" onChange={onSelectFile} style={{ display: 'none' }} />
+            <Upload className="icon" size={32} />
+            <p>Click or Drag to Upload Texture Image</p>
+          </label>
+        ) : (
+          <div className="upload-box has-image">
             <ReactCrop crop={crop} onChange={c => setCrop(c)}>
               <img ref={imgRef} src={imgSrc} className="preview-img" alt="Source" />
             </ReactCrop>
-          )}
-        </label>
+            <label className="btn btn-secondary" style={{ marginTop: '16px', display: 'flex', cursor: 'pointer' }}>
+              <input type="file" accept="image/*" onChange={onSelectFile} style={{ display: 'none' }} />
+              <Upload size={18} /> Upload Different Image
+            </label>
+          </div>
+        )}
 
         {imgSrc && (
           <div className="controls-section">
