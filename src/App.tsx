@@ -66,6 +66,10 @@ function App() {
   const [bodyPalette, setBodyPalette] = useState<string[]>([]);
   const [paletteLoading, setPaletteLoading] = useState(false);
   
+  const [editorColor, setEditorColor] = useState<string>("transparent");
+  const [isDrawing, setIsDrawing] = useState(false);
+  const editorCanvasRef = useRef<HTMLCanvasElement>(null);
+  
   const imgRef = useRef<HTMLImageElement>(null);
   const skinCanvasRef = useRef<HTMLCanvasElement>(null);
   const viewerContainerRef = useRef<HTMLDivElement>(null);
@@ -81,6 +85,16 @@ function App() {
       }
     }
   }, []);
+
+  useEffect(() => {
+    if (activeTab === 'editor' && editorCanvasRef.current && skinCanvasRef.current) {
+      const eCtx = editorCanvasRef.current.getContext('2d');
+      if (eCtx) {
+        eCtx.clearRect(0, 0, 64, 64);
+        eCtx.drawImage(skinCanvasRef.current, 0, 0);
+      }
+    }
+  }, [activeTab, generatedParts]);
 
   useEffect(() => {
     if (viewerContainerRef.current && !viewerRef.current) {
@@ -147,6 +161,43 @@ function App() {
     );
 
     return canvas.toDataURL('image/png');
+  };
+
+  const paintPixel = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (!editorCanvasRef.current || !skinCanvasRef.current) return;
+    
+    const rect = editorCanvasRef.current.getBoundingClientRect();
+    const scaleX = 64 / rect.width;
+    const scaleY = 64 / rect.height;
+    
+    const x = Math.floor((e.clientX - rect.left) * scaleX);
+    const y = Math.floor((e.clientY - rect.top) * scaleY);
+
+    const sCtx = skinCanvasRef.current.getContext('2d');
+    const eCtx = editorCanvasRef.current.getContext('2d');
+    
+    if (sCtx && eCtx) {
+      if (editorColor === 'transparent') {
+        sCtx.clearRect(x, y, 1, 1);
+        eCtx.clearRect(x, y, 1, 1);
+      } else {
+        sCtx.fillStyle = editorColor;
+        sCtx.fillRect(x, y, 1, 1);
+        eCtx.fillStyle = editorColor;
+        eCtx.fillRect(x, y, 1, 1);
+      }
+      updateViewerSkin();
+    }
+  };
+
+  const handleEditorMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    setIsDrawing(true);
+    paintPixel(e);
+  };
+
+  const handleEditorMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (!isDrawing) return;
+    paintPixel(e);
   };
 
   const handleExtractPalette = async () => {
@@ -343,7 +394,42 @@ function App() {
         {activeTab === 'editor' && (
           <div className="palette-section">
             <h3>Manual Pixel Editor</h3>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Coming soon in Step 3!</p>
+            
+            <div className="control-group">
+              <label>Select Color</label>
+              <div className="swatches" style={{ marginBottom: '8px' }}>
+                <div 
+                  className={`swatch ${editorColor === 'transparent' ? 'selected' : ''}`}
+                  style={{ background: 'repeating-conic-gradient(#808080 0% 25%, transparent 0% 50%) 50% / 10px 10px' }}
+                  onClick={() => setEditorColor('transparent')}
+                  title="Eraser"
+                />
+                {[...headPalette, ...bodyPalette].map(c => (
+                  <div 
+                    key={c} 
+                    className={`swatch ${editorColor === c ? 'selected' : ''}`} 
+                    style={{backgroundColor: c}} 
+                    onClick={() => setEditorColor(c)}
+                    title={c}
+                  />
+                ))}
+              </div>
+              <input type="color" value={editorColor === 'transparent' ? '#000000' : editorColor} onChange={e => setEditorColor(e.target.value)} />
+            </div>
+
+            <div style={{ position: 'relative', width: '100%', aspectRatio: '1/1', background: 'repeating-conic-gradient(rgba(255,255,255,0.03) 0% 25%, transparent 0% 50%) 50% / 20px 20px', borderRadius: '8px', overflow: 'hidden', border: '1px solid var(--border-glass)' }}>
+              <canvas 
+                ref={editorCanvasRef}
+                width={64}
+                height={64}
+                style={{ width: '100%', height: '100%', imageRendering: 'pixelated', cursor: 'crosshair' }}
+                onMouseDown={handleEditorMouseDown}
+                onMouseMove={handleEditorMouseMove}
+                onMouseUp={() => setIsDrawing(false)}
+                onMouseLeave={() => setIsDrawing(false)}
+              />
+            </div>
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '8px' }}>Click and drag on the 64x64 canvas above to modify pixels manually.</p>
           </div>
         )}
         
