@@ -59,6 +59,13 @@ function App() {
   const [k, setK] = useState(4);
   const [loading, setLoading] = useState(false);
   
+  const [activeTab, setActiveTab] = useState<"palette" | "mapping" | "editor">("palette");
+  const [headRefs, setHeadRefs] = useState<string[]>([]);
+  const [bodyRefs, setBodyRefs] = useState<string[]>([]);
+  const [headPalette, setHeadPalette] = useState<string[]>([]);
+  const [bodyPalette, setBodyPalette] = useState<string[]>([]);
+  const [paletteLoading, setPaletteLoading] = useState(false);
+  
   const imgRef = useRef<HTMLImageElement>(null);
   const skinCanvasRef = useRef<HTMLCanvasElement>(null);
   const viewerContainerRef = useRef<HTMLDivElement>(null);
@@ -142,6 +149,23 @@ function App() {
     return canvas.toDataURL('image/png');
   };
 
+  const handleExtractPalette = async () => {
+    setPaletteLoading(true);
+    try {
+      if (headRefs.length > 0) {
+        const hPal = await invoke<string[]>("extract_palette", { imagesBase64: headRefs, k: 5 });
+        setHeadPalette(hPal);
+      }
+      if (bodyRefs.length > 0) {
+        const bPal = await invoke<string[]>("extract_palette", { imagesBase64: bodyRefs, k: 10 });
+        setBodyPalette(bPal);
+      }
+    } catch (e) {
+      console.error("Extraction failed", e);
+    }
+    setPaletteLoading(false);
+  };
+
   const handleProcessPart = async () => {
     const part = PARTS.find(p => p.id === selectedPartId);
     if (!part || !crop) return;
@@ -206,44 +230,106 @@ function App() {
           <p>K-Means Pixelization & Assembly</p>
         </div>
 
-        {!imgSrc ? (
-          <label className="upload-box">
-            <input type="file" accept="image/*" onChange={onSelectFile} style={{ display: 'none' }} />
-            <Upload className="icon" size={32} />
-            <p>Click or Drag to Upload Texture Image</p>
-          </label>
-        ) : (
-          <div className="upload-box has-image">
-            <ReactCrop crop={crop} onChange={c => setCrop(c)}>
-              <img ref={imgRef} src={imgSrc} className="preview-img" alt="Source" />
-            </ReactCrop>
-            <label className="btn btn-secondary" style={{ marginTop: '16px', display: 'flex', cursor: 'pointer' }}>
-              <input type="file" accept="image/*" onChange={onSelectFile} style={{ display: 'none' }} />
-              <Upload size={18} /> Upload Different Image
+        <div className="tabs">
+          <button className={`tab-btn ${activeTab === 'palette' ? 'active' : ''}`} onClick={() => setActiveTab('palette')}>🎨 Palette</button>
+          <button className={`tab-btn ${activeTab === 'mapping' ? 'active' : ''}`} onClick={() => setActiveTab('mapping')}>✂️ Mapping</button>
+          <button className={`tab-btn ${activeTab === 'editor' ? 'active' : ''}`} onClick={() => setActiveTab('editor')}>🖌️ Editor</button>
+        </div>
+
+        {activeTab === 'palette' && (
+          <div className="palette-section">
+            <h3>Head References</h3>
+            <label className="upload-box" style={{ padding: '16px' }}>
+               <input type="file" multiple accept="image/*" onChange={(e) => {
+                 Array.from(e.target.files||[]).forEach(f => {
+                   const r = new FileReader();
+                   r.onload = () => setHeadRefs(p => [...p, r.result as string]);
+                   r.readAsDataURL(f);
+                 });
+               }} style={{ display: 'none' }} />
+               <Upload className="icon" size={24} style={{ margin: '0 auto 8px' }} />
+               <p>Drop head images ({headRefs.length})</p>
             </label>
+            {headPalette.length > 0 && (
+              <div className="swatches">
+                {headPalette.map(c => <div key={c} className="swatch" style={{backgroundColor: c}} title={c} />)}
+              </div>
+            )}
+
+            <h3>Body References</h3>
+            <label className="upload-box" style={{ padding: '16px' }}>
+               <input type="file" multiple accept="image/*" onChange={(e) => {
+                 Array.from(e.target.files||[]).forEach(f => {
+                   const r = new FileReader();
+                   r.onload = () => setBodyRefs(p => [...p, r.result as string]);
+                   r.readAsDataURL(f);
+                 });
+               }} style={{ display: 'none' }} />
+               <Upload className="icon" size={24} style={{ margin: '0 auto 8px' }} />
+               <p>Drop body images ({bodyRefs.length})</p>
+            </label>
+            {bodyPalette.length > 0 && (
+              <div className="swatches">
+                {bodyPalette.map(c => <div key={c} className="swatch" style={{backgroundColor: c}} title={c} />)}
+              </div>
+            )}
+
+            <button className="btn" onClick={handleExtractPalette} disabled={paletteLoading || (headRefs.length===0 && bodyRefs.length===0)}>
+              {paletteLoading ? <RefreshCw className="animate-spin" /> : null}
+              {paletteLoading ? "Extracting..." : "Extract Palettes"}
+            </button>
           </div>
         )}
 
-        {imgSrc && (
-          <div className="controls-section">
-            <div className="control-group">
-              <label>Mapping Part</label>
-              <select value={selectedPartId} onChange={e => setSelectedPartId(e.target.value)}>
-                {PARTS.map(p => (
-                  <option key={p.id} value={p.id}>{p.label}</option>
-                ))}
-              </select>
-            </div>
-            
-            <div className="control-group">
-              <label>K-Means Colors ({k})</label>
-              <input type="range" min="2" max="16" value={k} onChange={e => setK(parseInt(e.target.value))} />
-            </div>
+        {activeTab === 'mapping' && (
+          <>
+            {!imgSrc ? (
+              <label className="upload-box">
+                <input type="file" accept="image/*" onChange={onSelectFile} style={{ display: 'none' }} />
+                <Upload className="icon" size={32} />
+                <p>Click or Drag to Upload Texture Image</p>
+              </label>
+            ) : (
+              <div className="upload-box has-image">
+                <ReactCrop crop={crop} onChange={c => setCrop(c)}>
+                  <img ref={imgRef} src={imgSrc} className="preview-img" alt="Source" />
+                </ReactCrop>
+                <label className="btn btn-secondary" style={{ marginTop: '16px', display: 'flex', cursor: 'pointer' }}>
+                  <input type="file" accept="image/*" onChange={onSelectFile} style={{ display: 'none' }} />
+                  <Upload size={18} /> Upload Different Image
+                </label>
+              </div>
+            )}
 
-            <button className="btn" onClick={handleProcessPart} disabled={!crop || loading}>
-              {loading ? <RefreshCw className="animate-spin" /> : <CropIcon size={18} />}
-              {loading ? "Processing..." : "Pixelize & Map Part"}
-            </button>
+            {imgSrc && (
+              <div className="controls-section">
+                <div className="control-group">
+                  <label>Mapping Part</label>
+                  <select value={selectedPartId} onChange={e => setSelectedPartId(e.target.value)}>
+                    {PARTS.map(p => (
+                      <option key={p.id} value={p.id}>{p.label}</option>
+                    ))}
+                  </select>
+                </div>
+                
+                <div className="control-group">
+                  <label>K-Means Colors ({k})</label>
+                  <input type="range" min="2" max="16" value={k} onChange={e => setK(parseInt(e.target.value))} />
+                </div>
+
+                <button className="btn" onClick={handleProcessPart} disabled={!crop || loading}>
+                  {loading ? <RefreshCw className="animate-spin" /> : <CropIcon size={18} />}
+                  {loading ? "Processing..." : "Pixelize & Map Part"}
+                </button>
+              </div>
+            )}
+          </>
+        )}
+
+        {activeTab === 'editor' && (
+          <div className="palette-section">
+            <h3>Manual Pixel Editor</h3>
+            <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Coming soon in Step 3!</p>
           </div>
         )}
         

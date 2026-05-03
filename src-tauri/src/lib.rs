@@ -107,12 +107,53 @@ fn save_skin_to_file(file_path: String, image_base64: String) -> Result<(), Stri
     Ok(())
 }
 
+#[tauri::command]
+fn extract_palette(images_base64: Vec<String>, k: usize) -> Result<Vec<String>, String> {
+    let mut pixels: Vec<Lab> = Vec::new();
+
+    for img_b64 in images_base64 {
+        let header_end = img_b64.find(",").unwrap_or(0);
+        let b64_data = if header_end > 0 { &img_b64[header_end + 1..] } else { &img_b64 };
+        
+        let img_bytes = BASE64.decode(b64_data).map_err(|e| e.to_string())?;
+        let img = image::load_from_memory(&img_bytes).map_err(|e| e.to_string())?;
+        let rgba_img = img.to_rgba8();
+
+        for pixel in rgba_img.pixels() {
+            if pixel[3] > 0 { // Ignore transparent pixels
+                let srgb = Srgb::new(
+                    pixel[0] as f32 / 255.0,
+                    pixel[1] as f32 / 255.0,
+                    pixel[2] as f32 / 255.0,
+                ).into_linear();
+                pixels.push(srgb.into_color());
+            }
+        }
+    }
+
+    if pixels.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let run = get_kmeans_hamerly(k, 20, 0.0025, false, &pixels, 0);
+    
+    let hex_colors = run.centroids.iter().map(|centroid| {
+        let out_srgb: Srgb = (*centroid).into_color();
+        let r = (out_srgb.red * 255.0).clamp(0.0, 255.0) as u8;
+        let g = (out_srgb.green * 255.0).clamp(0.0, 255.0) as u8;
+        let b = (out_srgb.blue * 255.0).clamp(0.0, 255.0) as u8;
+        format!("#{:02x}{:02x}{:02x}", r, g, b)
+    }).collect();
+
+    Ok(hex_colors)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![process_crop, save_skin_to_file])
+        .invoke_handler(tauri::generate_handler![process_crop, save_skin_to_file, extract_palette])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
