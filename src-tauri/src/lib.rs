@@ -9,7 +9,7 @@ fn process_crop(
     image_base64: String,
     target_w: u32,
     target_h: u32,
-    k: usize,
+    palette: Vec<String>,
 ) -> Result<String, String> {
     // Decode base64
     let header_end = image_base64.find(",").unwrap_or(0);
@@ -20,35 +20,20 @@ fn process_crop(
     
     let rgba_img = img.to_rgba8();
     
-    // Convert to lab for k-means
-    let mut pixels: Vec<Lab> = Vec::new();
-    for pixel in rgba_img.pixels() {
-        if pixel[3] > 0 { // Ignore transparent pixels for palette generation
-            let srgb = Srgb::new(
-                pixel[0] as f32 / 255.0,
-                pixel[1] as f32 / 255.0,
-                pixel[2] as f32 / 255.0,
-            ).into_linear();
-            pixels.push(srgb.into_color());
+    let mut palette_labs: Vec<Lab> = Vec::new();
+    for hex in palette {
+        if hex.len() == 7 && hex.starts_with("#") {
+            let r = u8::from_str_radix(&hex[1..3], 16).unwrap_or(0) as f32 / 255.0;
+            let g = u8::from_str_radix(&hex[3..5], 16).unwrap_or(0) as f32 / 255.0;
+            let b = u8::from_str_radix(&hex[5..7], 16).unwrap_or(0) as f32 / 255.0;
+            let srgb = Srgb::new(r, g, b).into_linear();
+            palette_labs.push(srgb.into_color());
         }
     }
-    
-    if pixels.is_empty() {
-        return Ok(image_base64); // return empty
+
+    if palette_labs.is_empty() {
+        return Err("No valid colors in palette".into());
     }
-
-    let max_iter = 20;
-    let converge = 0.0025; // standard convergence factor
-    let run = get_kmeans_hamerly(
-        k, // num_colors (k)
-        max_iter,
-        converge, // converge factor
-        false, // verbose
-        &pixels,
-        0, // seed
-    );
-
-    let kmeans = run.centroids;
 
     // Downscale
     let scaled = image::imageops::resize(&rgba_img, target_w, target_h, FilterType::Triangle);
@@ -69,9 +54,9 @@ fn process_crop(
 
         // Find nearest centroid
         let mut min_dist = f32::MAX;
-        let mut best_centroid = kmeans[0];
+        let mut best_centroid = palette_labs[0];
         
-        for centroid in &kmeans {
+        for centroid in &palette_labs {
             let dist = Lab::difference(&lab, centroid);
             if dist < min_dist {
                 min_dist = dist;

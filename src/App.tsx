@@ -56,7 +56,7 @@ function App() {
   const [imgSrc, setImgSrc] = useState("");
   const [crop, setCrop] = useState<Crop>();
   const [selectedPartId, setSelectedPartId] = useState(PARTS[0].id);
-  const [k, setK] = useState(4);
+  const [paletteTarget, setPaletteTarget] = useState<"head" | "body" | "both">("both");
   const [loading, setLoading] = useState(false);
   
   const [activeTab, setActiveTab] = useState<"palette" | "mapping" | "editor">("palette");
@@ -173,13 +173,23 @@ function App() {
     const base64 = getCroppedImgBase64();
     if (!base64) return;
 
+    let activePalette: string[] = [];
+    if (paletteTarget === "head") activePalette = headPalette;
+    if (paletteTarget === "body") activePalette = bodyPalette;
+    if (paletteTarget === "both") activePalette = [...headPalette, ...bodyPalette];
+
+    if (activePalette.length === 0) {
+      alert("Selected palette is empty! Please extract colors in the Palette tab first.");
+      return;
+    }
+
     setLoading(true);
     try {
       const resultBase64 = await invoke<string>("process_crop", {
         imageBase64: base64,
         targetW: part.w,
         targetH: part.h,
-        k: Number(k)
+        palette: activePalette
       });
 
       const img = new Image();
@@ -313,8 +323,12 @@ function App() {
                 </div>
                 
                 <div className="control-group">
-                  <label>K-Means Colors ({k})</label>
-                  <input type="range" min="2" max="16" value={k} onChange={e => setK(parseInt(e.target.value))} />
+                  <label>Palette to Apply</label>
+                  <select value={paletteTarget} onChange={e => setPaletteTarget(e.target.value as any)}>
+                    <option value="head">Head Palette ({headPalette.length} colors)</option>
+                    <option value="body">Body Palette ({bodyPalette.length} colors)</option>
+                    <option value="both">Both ({headPalette.length + bodyPalette.length} colors)</option>
+                  </select>
                 </div>
 
                 <button className="btn" onClick={handleProcessPart} disabled={!crop || loading}>
