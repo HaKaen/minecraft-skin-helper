@@ -94,11 +94,25 @@ fn process_crop(
     Ok(format!("data:image/png;base64,{}", out_b64))
 }
 
+#[tauri::command]
+fn save_skin_to_file(file_path: String, image_base64: String) -> Result<(), String> {
+    use std::fs::File;
+    use std::io::Write;
+    let header_end = image_base64.find(",").unwrap_or(0);
+    let b64_data = if header_end > 0 { &image_base64[header_end + 1..] } else { &image_base64 };
+    let img_bytes = BASE64.decode(b64_data).map_err(|e| e.to_string())?;
+
+    let mut file = File::create(file_path).map_err(|e| e.to_string())?;
+    file.write_all(&img_bytes).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![process_crop])
+        .invoke_handler(tauri::generate_handler![process_crop, save_skin_to_file])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, ChangeEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { save } from "@tauri-apps/plugin-dialog";
 import ReactCrop, { type Crop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
 import { Upload, Crop as CropIcon, Download, RefreshCw } from "lucide-react";
@@ -176,12 +177,24 @@ function App() {
     }
   };
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
     if (skinCanvasRef.current) {
-      const a = document.createElement('a');
-      a.href = skinCanvasRef.current.toDataURL("image/png");
-      a.download = "skin.png";
-      a.click();
+      try {
+        const dataUrl = skinCanvasRef.current.toDataURL("image/png");
+        const filePath = await save({
+          filters: [{
+            name: 'PNG Image',
+            extensions: ['png']
+          }],
+          defaultPath: 'skin.png'
+        });
+        
+        if (filePath) {
+          await invoke('save_skin_to_file', { filePath, imageBase64: dataUrl });
+        }
+      } catch (err) {
+        console.error("Failed to save skin:", err);
+      }
     }
   };
 
