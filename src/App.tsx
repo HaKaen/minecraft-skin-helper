@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
 import ReactCrop, { type Crop } from 'react-image-crop';
 import 'react-image-crop/dist/ReactCrop.css';
-import { Upload, Crop as CropIcon, Download, RefreshCw } from "lucide-react";
+import { Upload, Crop as CropIcon, Download, RefreshCw, Palette, Edit3 } from "lucide-react";
 import "./App.css";
 import { SkinViewer, IdleAnimation } from "skinview3d";
 
@@ -58,23 +58,23 @@ function App() {
   const [selectedPartId, setSelectedPartId] = useState(PARTS[0].id);
   const [paletteTarget, setPaletteTarget] = useState<"head" | "body" | "both">("both");
   const [loading, setLoading] = useState(false);
-  
+
   const [activeTab, setActiveTab] = useState<"palette" | "mapping" | "editor">("palette");
   const [headRefs, setHeadRefs] = useState<string[]>([]);
   const [bodyRefs, setBodyRefs] = useState<string[]>([]);
   const [headPalette, setHeadPalette] = useState<string[]>([]);
   const [bodyPalette, setBodyPalette] = useState<string[]>([]);
   const [paletteLoading, setPaletteLoading] = useState(false);
-  
+
   const [editorColor, setEditorColor] = useState<string>("transparent");
   const [isDrawing, setIsDrawing] = useState(false);
   const editorCanvasRef = useRef<HTMLCanvasElement>(null);
-  
+
   const imgRef = useRef<HTMLImageElement>(null);
   const skinCanvasRef = useRef<HTMLCanvasElement>(null);
   const viewerContainerRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<SkinViewer | null>(null);
-  
+
   const [generatedParts, setGeneratedParts] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -105,7 +105,7 @@ function App() {
         animation: new IdleAnimation()
       });
       viewerContainerRef.current.appendChild(viewerRef.current.canvas);
-      
+
       const resizeObserver = new ResizeObserver(() => {
         if (viewerContainerRef.current && viewerRef.current) {
           viewerRef.current.width = viewerContainerRef.current.clientWidth;
@@ -165,17 +165,17 @@ function App() {
 
   const paintPixel = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!editorCanvasRef.current || !skinCanvasRef.current) return;
-    
+
     const rect = editorCanvasRef.current.getBoundingClientRect();
     const scaleX = 64 / rect.width;
     const scaleY = 64 / rect.height;
-    
+
     const x = Math.floor((e.clientX - rect.left) * scaleX);
     const y = Math.floor((e.clientY - rect.top) * scaleY);
 
     const sCtx = skinCanvasRef.current.getContext('2d');
     const eCtx = editorCanvasRef.current.getContext('2d');
-    
+
     if (sCtx && eCtx) {
       if (editorColor === 'transparent') {
         sCtx.clearRect(x, y, 1, 1);
@@ -252,7 +252,7 @@ function App() {
             updateViewerSkin();
           }
         }
-        setGeneratedParts(prev => ({...prev, [part.id]: resultBase64}));
+        setGeneratedParts(prev => ({ ...prev, [part.id]: resultBase64 }));
         setLoading(false);
       };
       img.src = resultBase64;
@@ -273,7 +273,7 @@ function App() {
           }],
           defaultPath: 'skin.png'
         });
-        
+
         if (filePath) {
           await invoke('save_skin_to_file', { filePath, imageBase64: dataUrl });
         }
@@ -292,50 +292,62 @@ function App() {
         </div>
 
         <div className="tabs">
-          <button className={`tab-btn ${activeTab === 'palette' ? 'active' : ''}`} onClick={() => setActiveTab('palette')}>🎨 Palette</button>
-          <button className={`tab-btn ${activeTab === 'mapping' ? 'active' : ''}`} onClick={() => setActiveTab('mapping')}>✂️ Mapping</button>
-          <button className={`tab-btn ${activeTab === 'editor' ? 'active' : ''}`} onClick={() => setActiveTab('editor')}>🖌️ Editor</button>
+          <button className={`tab-btn ${activeTab === 'palette' ? 'active' : ''}`} onClick={() => setActiveTab('palette')}>
+            <Palette size={16} className={activeTab === 'palette' ? '' : 'icon-muted'} /> Palette
+          </button>
+          <button className={`tab-btn ${activeTab === 'mapping' ? 'active' : ''}`} onClick={() => setActiveTab('mapping')}>
+            <CropIcon size={16} className={activeTab === 'mapping' ? '' : 'icon-muted'} /> Mapping
+          </button>
+          <button className={`tab-btn ${activeTab === 'editor' ? 'active' : ''}`} onClick={() => setActiveTab('editor')}>
+            <Edit3 size={16} className={activeTab === 'editor' ? '' : 'icon-muted'} /> Editor
+          </button>
         </div>
 
         {activeTab === 'palette' && (
-          <div className="palette-section">
+          <div className="palette-section" style={{ position: 'relative' }}>
+            {paletteLoading && (
+              <div className="loading-overlay">
+                <RefreshCw className="animate-spin" size={32} />
+                <p>Analyzing colors...</p>
+              </div>
+            )}
             <h3>Head References</h3>
             <label className="upload-box" style={{ padding: '16px' }}>
-               <input type="file" multiple accept="image/*" onChange={(e) => {
-                 Array.from(e.target.files||[]).forEach(f => {
-                   const r = new FileReader();
-                   r.onload = () => setHeadRefs(p => [...p, r.result as string]);
-                   r.readAsDataURL(f);
-                 });
-               }} style={{ display: 'none' }} />
-               <Upload className="icon" size={24} style={{ margin: '0 auto 8px' }} />
-               <p>Drop head images ({headRefs.length})</p>
+              <input type="file" multiple accept="image/*" onChange={(e) => {
+                Array.from(e.target.files || []).forEach(f => {
+                  const r = new FileReader();
+                  r.onload = () => setHeadRefs(p => [...p, r.result as string]);
+                  r.readAsDataURL(f);
+                });
+              }} style={{ display: 'none' }} />
+              <Upload className="icon" size={24} style={{ margin: '0 auto 8px' }} />
+              <p>Drop head images ({headRefs.length})</p>
             </label>
             {headPalette.length > 0 && (
               <div className="swatches">
-                {headPalette.map(c => <div key={c} className="swatch" style={{backgroundColor: c}} title={c} />)}
+                {headPalette.map(c => <div key={c} className="swatch" style={{ backgroundColor: c }} title={c} />)}
               </div>
             )}
 
             <h3>Body References</h3>
             <label className="upload-box" style={{ padding: '16px' }}>
-               <input type="file" multiple accept="image/*" onChange={(e) => {
-                 Array.from(e.target.files||[]).forEach(f => {
-                   const r = new FileReader();
-                   r.onload = () => setBodyRefs(p => [...p, r.result as string]);
-                   r.readAsDataURL(f);
-                 });
-               }} style={{ display: 'none' }} />
-               <Upload className="icon" size={24} style={{ margin: '0 auto 8px' }} />
-               <p>Drop body images ({bodyRefs.length})</p>
+              <input type="file" multiple accept="image/*" onChange={(e) => {
+                Array.from(e.target.files || []).forEach(f => {
+                  const r = new FileReader();
+                  r.onload = () => setBodyRefs(p => [...p, r.result as string]);
+                  r.readAsDataURL(f);
+                });
+              }} style={{ display: 'none' }} />
+              <Upload className="icon" size={24} style={{ margin: '0 auto 8px' }} />
+              <p>Drop body images ({bodyRefs.length})</p>
             </label>
             {bodyPalette.length > 0 && (
               <div className="swatches">
-                {bodyPalette.map(c => <div key={c} className="swatch" style={{backgroundColor: c}} title={c} />)}
+                {bodyPalette.map(c => <div key={c} className="swatch" style={{ backgroundColor: c }} title={c} />)}
               </div>
             )}
 
-            <button className="btn" onClick={handleExtractPalette} disabled={paletteLoading || (headRefs.length===0 && bodyRefs.length===0)}>
+            <button className="btn" onClick={handleExtractPalette} disabled={paletteLoading || (headRefs.length === 0 && bodyRefs.length === 0)}>
               {paletteLoading ? <RefreshCw className="animate-spin" /> : null}
               {paletteLoading ? "Extracting..." : "Extract Palettes"}
             </button>
@@ -365,22 +377,33 @@ function App() {
             {imgSrc && (
               <div className="controls-section">
                 <div className="control-group">
-                  <label>Mapping Part</label>
-                  <select value={selectedPartId} onChange={e => setSelectedPartId(e.target.value)}>
-                    {PARTS.map(p => (
-                      <option key={p.id} value={p.id}>{p.label}</option>
-                    ))}
-                  </select>
+                  <label>Selected Part</label>
+                  <div className="visual-picker">
+                    <div className="body-layout">
+                      <div className={`limb-head ${selectedPartId.startsWith('head') ? 'active' : ''}`} onClick={() => { setSelectedPartId("head_front"); setPaletteTarget("head"); }} title="Head"></div>
+                      <div className={`limb-torso ${selectedPartId.startsWith('torso') ? 'active' : ''}`} onClick={() => { setSelectedPartId("torso_front"); setPaletteTarget("body"); }} title="Torso"></div>
+                      <div className={`limb-arm-l ${selectedPartId.startsWith('arm_left') ? 'active' : ''}`} onClick={() => { setSelectedPartId("arm_left_front"); setPaletteTarget("body"); }} title="Left Arm"></div>
+                      <div className={`limb-arm-r ${selectedPartId.startsWith('arm_right') ? 'active' : ''}`} onClick={() => { setSelectedPartId("arm_right_front"); setPaletteTarget("body"); }} title="Right Arm"></div>
+                      <div className={`limb-leg-l ${selectedPartId.startsWith('leg_left') ? 'active' : ''}`} onClick={() => { setSelectedPartId("leg_left_front"); setPaletteTarget("body"); }} title="Left Leg"></div>
+                      <div className={`limb-leg-r ${selectedPartId.startsWith('leg_right') ? 'active' : ''}`} onClick={() => { setSelectedPartId("leg_right_front"); setPaletteTarget("body"); }} title="Right Leg"></div>
+                    </div>
+                    <div className="face-selector">
+                      {PARTS.filter(p => {
+                        const prefix = selectedPartId.split('_').slice(0, -1).join('_');
+                        return p.id.startsWith(prefix);
+                      }).map(p => (
+                        <button
+                          key={p.id}
+                          className={`face-btn ${selectedPartId === p.id ? 'active' : ''}`}
+                          onClick={() => setSelectedPartId(p.id)}
+                        >
+                          {p.label.split(' - ')[1]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
-                
-                <div className="control-group">
-                  <label>Palette to Apply</label>
-                  <select value={paletteTarget} onChange={e => setPaletteTarget(e.target.value as any)}>
-                    <option value="head">Head Palette ({headPalette.length} colors)</option>
-                    <option value="body">Body Palette ({bodyPalette.length} colors)</option>
-                    <option value="both">Both ({headPalette.length + bodyPalette.length} colors)</option>
-                  </select>
-                </div>
+
 
                 <button className="btn" onClick={handleProcessPart} disabled={!crop || loading}>
                   {loading ? <RefreshCw className="animate-spin" /> : <CropIcon size={18} />}
@@ -394,21 +417,21 @@ function App() {
         {activeTab === 'editor' && (
           <div className="palette-section">
             <h3>Manual Pixel Editor</h3>
-            
+
             <div className="control-group">
               <label>Select Color</label>
               <div className="swatches" style={{ marginBottom: '8px' }}>
-                <div 
+                <div
                   className={`swatch ${editorColor === 'transparent' ? 'selected' : ''}`}
                   style={{ background: 'repeating-conic-gradient(#808080 0% 25%, transparent 0% 50%) 50% / 10px 10px' }}
                   onClick={() => setEditorColor('transparent')}
                   title="Eraser"
                 />
                 {[...headPalette, ...bodyPalette].map(c => (
-                  <div 
-                    key={c} 
-                    className={`swatch ${editorColor === c ? 'selected' : ''}`} 
-                    style={{backgroundColor: c}} 
+                  <div
+                    key={c}
+                    className={`swatch ${editorColor === c ? 'selected' : ''}`}
+                    style={{ backgroundColor: c }}
                     onClick={() => setEditorColor(c)}
                     title={c}
                   />
@@ -418,7 +441,7 @@ function App() {
             </div>
 
             <div style={{ position: 'relative', width: '100%', aspectRatio: '1/1', background: 'repeating-conic-gradient(rgba(255,255,255,0.03) 0% 25%, transparent 0% 50%) 50% / 20px 20px', borderRadius: '8px', overflow: 'hidden', border: '1px solid var(--border-glass)' }}>
-              <canvas 
+              <canvas
                 ref={editorCanvasRef}
                 width={64}
                 height={64}
@@ -432,7 +455,7 @@ function App() {
             <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '8px' }}>Click and drag on the 64x64 canvas above to modify pixels manually.</p>
           </div>
         )}
-        
+
         {Object.keys(generatedParts).length > 0 && (
           <button className="btn btn-secondary" onClick={handleDownload}>
             <Download size={18} /> Download Skin (64x64)
@@ -443,7 +466,7 @@ function App() {
       <div className="main-content">
         <div className="canvas-container" ref={viewerContainerRef}>
         </div>
-        
+
         <canvas ref={skinCanvasRef} width={64} height={64} style={{ display: 'none' }} />
 
         {Object.keys(generatedParts).length > 0 && (
@@ -451,7 +474,7 @@ function App() {
             {Object.entries(generatedParts).map(([id, src]) => (
               <div key={id} className="part-thumb-wrapper">
                 <img src={src} className="part-thumb" alt={id} />
-                <span>{PARTS.find(p=>p.id===id)?.label.split(' - ')[0]}</span>
+                <span>{PARTS.find(p => p.id === id)?.label.split(' - ')[0]}</span>
               </div>
             ))}
           </div>

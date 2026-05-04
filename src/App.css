@@ -31,7 +31,7 @@ body {
   width: 100vw;
   height: 100vh;
   background: radial-gradient(circle at 10% 20%, rgba(99, 102, 241, 0.15) 0%, transparent 40%),
-              radial-gradient(circle at 90% 80%, rgba(139, 92, 246, 0.1) 0%, transparent 40%);
+    radial-gradient(circle at 90% 80%, rgba(139, 92, 246, 0.1) 0%, transparent 40%);
 }
 
 .sidebar {
@@ -53,6 +53,7 @@ body {
   font-weight: 700;
   background: linear-gradient(135deg, #a5b4fc, #c4b5fd);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
   margin-bottom: 4px;
 }
@@ -69,7 +70,7 @@ body {
   text-align: center;
   cursor: pointer;
   transition: all 0.2s ease;
-  background: rgba(0,0,0,0.2);
+  background: rgba(0, 0, 0, 0.2);
 }
 
 .upload-box:hover {
@@ -98,7 +99,7 @@ body {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  background: rgba(0,0,0,0.2);
+  background: rgba(0, 0, 0, 0.2);
   padding: 16px;
   border-radius: 12px;
   border: 1px solid var(--border-glass);
@@ -116,8 +117,9 @@ body {
   font-weight: 500;
 }
 
-select, input[type="range"] {
-  background: rgba(0,0,0,0.3);
+select,
+input[type="range"] {
+  background: rgba(0, 0, 0, 0.3);
   border: 1px solid var(--border-glass);
   color: var(--text-main);
   padding: 10px;
@@ -128,6 +130,12 @@ select, input[type="range"] {
 
 select:focus {
   border-color: var(--primary);
+}
+
+select option {
+  background-color: #1a1a1e;
+  color: var(--text-main);
+  padding: 10px;
 }
 
 .btn {
@@ -181,7 +189,7 @@ select:focus {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: repeating-conic-gradient(rgba(255,255,255,0.03) 0% 25%, transparent 0% 50%) 50% / 20px 20px;
+  background: repeating-conic-gradient(rgba(255, 255, 255, 0.03) 0% 25%, transparent 0% 50%) 50% / 20px 20px;
 }
 
 .skinview-container {
@@ -210,7 +218,7 @@ select:focus {
 .part-thumb {
   width: 48px;
   height: 48px;
-  background: rgba(0,0,0,0.5);
+  background: rgba(0, 0, 0, 0.5);
   border-radius: 6px;
   border: 1px solid var(--border-glass);
   image-rendering: pixelated;
@@ -232,7 +240,7 @@ select:focus {
 .tabs {
   display: flex;
   gap: 8px;
-  background: rgba(0,0,0,0.3);
+  background: rgba(0, 0, 0, 0.3);
   padding: 6px;
   border-radius: 12px;
   margin-bottom: 8px;
@@ -252,7 +260,7 @@ select:focus {
 }
 
 .tab-btn:hover {
-  background: rgba(255,255,255,0.05);
+  background: rgba(255, 255, 255, 0.05);
 }
 
 .tab-btn.active {
@@ -260,11 +268,22 @@ select:focus {
   color: white;
 }
 
+.tab-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.icon-muted {
+  color: var(--text-muted);
+}
+
 .palette-section {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  background: rgba(0,0,0,0.2);
+  background: rgba(0, 0, 0, 0.2);
   padding: 16px;
   border-radius: 12px;
   border: 1px solid var(--border-glass);
@@ -286,7 +305,7 @@ select:focus {
   width: 32px;
   height: 32px;
   border-radius: 6px;
-  border: 2px solid rgba(255,255,255,0.2);
+  border: 2px solid rgba(134, 134, 134, 0.562);
   cursor: pointer;
   transition: transform 0.1s;
 }
@@ -300,4 +319,138 @@ select:focus {
   border-color: var(--primary);
   transform: scale(1.1);
   box-shadow: 0 0 8px var(--primary);
+}
+
+.visual-picker {
+  display: flex;
+  gap: 20px;
+  background: rgba(0, 0, 0, 0.3);
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--border-glass);
+}
+
+.body-layout {
+  position: relative;
+  width: 100px;
+  height: 160px;
+  flex-shrink: 0;
+}
+
+.body-layout div {
+  position: absolute;
+  background: var(--bg-glass);
+  border: 1px solid var(--border-glass);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.body-layout div:hover,
+.body-layout div.active {
+  background: var(--primary);
+  border-color: white;
+  z-index: 5;
+}
+
+.limb-head {
+  width: 40px;
+  height: 40px;
+  top: 0;
+  left: 30px;
+}
+
+.limb-torso {
+  width: 40px;
+  height: 60px;
+  top: 44px;
+  left: 30px;
+}
+
+.limb-arm-l {
+  width: 20px;
+  height: 60px;
+  top: 44px;
+  left: 4px;
+}
+
+.limb-arm-r {
+  width: 20px;
+  height: 60px;
+  top: 44px;
+  left: 76px;
+}
+
+.limb-leg-l {
+  width: 18px;
+  height: 50px;
+  top: 108px;
+  left: 30px;
+}
+
+.limb-leg-r {
+  width: 18px;
+  height: 50px;
+  top: 108px;
+  left: 52px;
+}
+
+.face-selector {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  align-content: center;
+}
+
+.face-btn {
+  background: var(--bg-glass);
+  border: 1px solid var(--border-glass);
+  color: var(--text-muted);
+  padding: 6px;
+  border-radius: 6px;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.face-btn:hover {
+  background: var(--bg-glass-hover);
+}
+
+.face-btn.active {
+  background: var(--primary);
+  color: white;
+  border-color: white;
+}
+
+.loading-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  z-index: 10;
+  border-radius: 12px;
+  backdrop-filter: blur(4px);
+}
+
+.animate-spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
 }

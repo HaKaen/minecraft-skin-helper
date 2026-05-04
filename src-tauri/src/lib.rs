@@ -101,7 +101,13 @@ fn extract_palette(images_base64: Vec<String>, k: usize) -> Result<Vec<String>, 
         let b64_data = if header_end > 0 { &img_b64[header_end + 1..] } else { &img_b64 };
         
         let img_bytes = BASE64.decode(b64_data).map_err(|e| e.to_string())?;
-        let img = image::load_from_memory(&img_bytes).map_err(|e| e.to_string())?;
+        let mut img = image::load_from_memory(&img_bytes).map_err(|e| e.to_string())?;
+        
+        // Downsample for faster palette extraction
+        if img.width() > 128 || img.height() > 128 {
+            img = img.resize(128, 128, FilterType::Triangle);
+        }
+        
         let rgba_img = img.to_rgba8();
 
         for pixel in rgba_img.pixels() {
