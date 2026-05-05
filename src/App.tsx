@@ -1,100 +1,66 @@
-import { useState, useRef, useEffect, ChangeEvent } from "react";
+import { useState, useRef, useEffect } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
-import ReactCrop, { type Crop } from 'react-image-crop';
-import 'react-image-crop/dist/ReactCrop.css';
-import { Upload, Crop as CropIcon, Download, RefreshCw, Palette, Edit3 } from "lucide-react";
+import { Upload, Download, RefreshCw, Palette, Edit3, X, ChevronLeft, ChevronRight, Wand2 } from "lucide-react";
 import "./App.css";
 import { SkinViewer, IdleAnimation } from "skinview3d";
+import feinbergTemplate from "./assets/feinberg.png";
 
-const PARTS = [
-  // Head
-  { id: "head_top", label: "Head - Top", w: 8, h: 8, tx: 8, ty: 0 },
-  { id: "head_bottom", label: "Head - Bottom", w: 8, h: 8, tx: 16, ty: 0 },
-  { id: "head_right", label: "Head - Right", w: 8, h: 8, tx: 0, ty: 8 },
-  { id: "head_front", label: "Head - Front", w: 8, h: 8, tx: 8, ty: 8 },
-  { id: "head_left", label: "Head - Left", w: 8, h: 8, tx: 16, ty: 8 },
-  { id: "head_back", label: "Head - Back", w: 8, h: 8, tx: 24, ty: 8 },
-  // Torso
-  { id: "torso_top", label: "Torso - Top", w: 8, h: 4, tx: 20, ty: 16 },
-  { id: "torso_bottom", label: "Torso - Bottom", w: 8, h: 4, tx: 28, ty: 16 },
-  { id: "torso_right", label: "Torso - Right", w: 4, h: 12, tx: 16, ty: 20 },
-  { id: "torso_front", label: "Torso - Front", w: 8, h: 12, tx: 20, ty: 20 },
-  { id: "torso_left", label: "Torso - Left", w: 4, h: 12, tx: 28, ty: 20 },
-  { id: "torso_back", label: "Torso - Back", w: 8, h: 12, tx: 32, ty: 20 },
-  // Right Arm
-  { id: "arm_right_top", label: "Right Arm - Top", w: 4, h: 4, tx: 44, ty: 16 },
-  { id: "arm_right_bottom", label: "Right Arm - Bottom", w: 4, h: 4, tx: 48, ty: 16 },
-  { id: "arm_right_right", label: "Right Arm - Right", w: 4, h: 12, tx: 40, ty: 20 },
-  { id: "arm_right_front", label: "Right Arm - Front", w: 4, h: 12, tx: 44, ty: 20 },
-  { id: "arm_right_left", label: "Right Arm - Left", w: 4, h: 12, tx: 48, ty: 20 },
-  { id: "arm_right_back", label: "Right Arm - Back", w: 4, h: 12, tx: 52, ty: 20 },
-  // Right Leg
-  { id: "leg_right_top", label: "Right Leg - Top", w: 4, h: 4, tx: 4, ty: 16 },
-  { id: "leg_right_bottom", label: "Right Leg - Bottom", w: 4, h: 4, tx: 8, ty: 16 },
-  { id: "leg_right_right", label: "Right Leg - Right", w: 4, h: 12, tx: 0, ty: 20 },
-  { id: "leg_right_front", label: "Right Leg - Front", w: 4, h: 12, tx: 4, ty: 20 },
-  { id: "leg_right_left", label: "Right Leg - Left", w: 4, h: 12, tx: 8, ty: 20 },
-  { id: "leg_right_back", label: "Right Leg - Back", w: 4, h: 12, tx: 12, ty: 20 },
-  // Left Arm
-  { id: "arm_left_top", label: "Left Arm - Top", w: 4, h: 4, tx: 36, ty: 48 },
-  { id: "arm_left_bottom", label: "Left Arm - Bottom", w: 4, h: 4, tx: 40, ty: 48 },
-  { id: "arm_left_right", label: "Left Arm - Right", w: 4, h: 12, tx: 32, ty: 52 },
-  { id: "arm_left_front", label: "Left Arm - Front", w: 4, h: 12, tx: 36, ty: 52 },
-  { id: "arm_left_left", label: "Left Arm - Left", w: 4, h: 12, tx: 40, ty: 52 },
-  { id: "arm_left_back", label: "Left Arm - Back", w: 4, h: 12, tx: 44, ty: 52 },
-  // Left Leg
-  { id: "leg_left_top", label: "Left Leg - Top", w: 4, h: 4, tx: 20, ty: 48 },
-  { id: "leg_left_bottom", label: "Left Leg - Bottom", w: 4, h: 4, tx: 24, ty: 48 },
-  { id: "leg_left_right", label: "Left Leg - Right", w: 4, h: 12, tx: 16, ty: 52 },
-  { id: "leg_left_front", label: "Left Leg - Front", w: 4, h: 12, tx: 20, ty: 52 },
-  { id: "leg_left_left", label: "Left Leg - Left", w: 4, h: 12, tx: 24, ty: 52 },
-  { id: "leg_left_back", label: "Left Leg - Back", w: 4, h: 12, tx: 28, ty: 52 },
-];
+import { SKIN_CONFIG, UI_CONFIG } from "./constants/config";
+import { PARTS } from "./constants/parts";
 
 function App() {
-  const [imgSrc, setImgSrc] = useState("");
-  const [crop, setCrop] = useState<Crop>();
-  const [selectedPartId, setSelectedPartId] = useState(PARTS[0].id);
-  const [paletteTarget, setPaletteTarget] = useState<"head" | "body" | "both">("both");
-  const [loading, setLoading] = useState(false);
-
-  const [activeTab, setActiveTab] = useState<"palette" | "mapping" | "editor">("palette");
+  const [activeTab, setActiveTab] = useState<typeof UI_CONFIG.TABS[keyof typeof UI_CONFIG.TABS]>(UI_CONFIG.TABS.PALETTE);
   const [headRefs, setHeadRefs] = useState<string[]>([]);
   const [bodyRefs, setBodyRefs] = useState<string[]>([]);
   const [headPalette, setHeadPalette] = useState<string[]>([]);
   const [bodyPalette, setBodyPalette] = useState<string[]>([]);
   const [paletteLoading, setPaletteLoading] = useState(false);
+  const [eyeLeftColor, setEyeLeftColor] = useState<string>(SKIN_CONFIG.DEFAULT_EYE_COLOR);
+  const [eyeRightColor, setEyeRightColor] = useState<string>(SKIN_CONFIG.DEFAULT_EYE_COLOR);
 
-  const [editorColor, setEditorColor] = useState<string>("transparent");
+  const [editorColor, setEditorColor] = useState<string>(SKIN_CONFIG.DEFAULT_EDITOR_COLOR);
   const [isDrawing, setIsDrawing] = useState(false);
+  const [hoveredPart, setHoveredPart] = useState<string | null>(null);
   const editorCanvasRef = useRef<HTMLCanvasElement>(null);
 
-  const imgRef = useRef<HTMLImageElement>(null);
   const skinCanvasRef = useRef<HTMLCanvasElement>(null);
   const viewerContainerRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<SkinViewer | null>(null);
 
+  const templateViewerContainerRef = useRef<HTMLDivElement>(null);
+  const templateViewerRef = useRef<SkinViewer | null>(null);
+
   const [generatedParts, setGeneratedParts] = useState<Record<string, string>>({});
+  const [guidedStep, setGuidedStep] = useState(0);
 
   useEffect(() => {
     if (skinCanvasRef.current) {
       const ctx = skinCanvasRef.current.getContext('2d');
       if (ctx) {
-        ctx.clearRect(0, 0, 64, 64);
+        ctx.clearRect(0, 0, SKIN_CONFIG.DIMENSIONS, SKIN_CONFIG.DIMENSIONS);
       }
     }
   }, []);
 
   useEffect(() => {
-    if (activeTab === 'editor' && editorCanvasRef.current && skinCanvasRef.current) {
+    if (editorCanvasRef.current && skinCanvasRef.current) {
       const eCtx = editorCanvasRef.current.getContext('2d');
       if (eCtx) {
-        eCtx.clearRect(0, 0, 64, 64);
-        eCtx.drawImage(skinCanvasRef.current, 0, 0);
+        eCtx.clearRect(0, 0, editorCanvasRef.current.width, editorCanvasRef.current.height);
+        if (activeTab === UI_CONFIG.TABS.GUIDED_EDITOR) {
+          const part = PARTS[guidedStep];
+          eCtx.drawImage(
+            skinCanvasRef.current,
+            part.tx, part.ty, part.w, part.h, // Source
+            0, 0, part.w, part.h            // Destination
+          );
+        } else if (activeTab === UI_CONFIG.TABS.FREEHAND_EDITOR) {
+          eCtx.drawImage(skinCanvasRef.current, 0, 0);
+        }
       }
     }
-  }, [activeTab, generatedParts]);
+  }, [activeTab, generatedParts, guidedStep]);
 
   useEffect(() => {
     if (viewerContainerRef.current && !viewerRef.current) {
@@ -117,77 +83,129 @@ function App() {
     }
   }, []);
 
+  useEffect(() => {
+    if (templateViewerContainerRef.current && !templateViewerRef.current) {
+      templateViewerRef.current = new SkinViewer({
+        canvas: document.createElement("canvas"),
+        width: templateViewerContainerRef.current.clientWidth,
+        height: templateViewerContainerRef.current.clientHeight,
+        animation: new IdleAnimation()
+      });
+      templateViewerContainerRef.current.appendChild(templateViewerRef.current.canvas);
+      templateViewerRef.current.loadSkin(feinbergTemplate);
+
+      const resizeObserver = new ResizeObserver(() => {
+        if (templateViewerContainerRef.current && templateViewerRef.current) {
+          templateViewerRef.current.width = templateViewerContainerRef.current.clientWidth;
+          templateViewerRef.current.height = templateViewerContainerRef.current.clientHeight;
+        }
+      });
+      resizeObserver.observe(templateViewerContainerRef.current);
+      return () => resizeObserver.disconnect();
+    }
+  }, []);
+
   const updateViewerSkin = () => {
     if (skinCanvasRef.current && viewerRef.current) {
-      const dataUrl = skinCanvasRef.current.toDataURL("image/png");
+      const dataUrl = skinCanvasRef.current.toDataURL(SKIN_CONFIG.EXPORT_MIME_TYPE);
       viewerRef.current.loadSkin(dataUrl);
     }
   };
 
-  const onSelectFile = (e: ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      setCrop(undefined);
-      const reader = new FileReader();
-      reader.addEventListener("load", () => {
-        setImgSrc(reader.result?.toString() || "");
-      });
-      reader.readAsDataURL(e.target.files[0]);
+  useEffect(() => {
+    if (activeTab === UI_CONFIG.TABS.GUIDED_EDITOR && viewerRef.current) {
+      const id = PARTS[guidedStep].id;
+      const camera = viewerRef.current.camera;
+      if (id.includes('front')) { camera.position.set(0, 0, 40); }
+      else if (id.includes('back')) { camera.position.set(0, 0, -40); }
+      else if (id.includes('left')) { camera.position.set(40, 0, 0); }
+      else if (id.includes('right')) { camera.position.set(-40, 0, 0); }
+      else if (id.includes('top')) { camera.position.set(0, 40, 0); }
+      else if (id.includes('bottom')) { camera.position.set(0, -40, 0); }
+      viewerRef.current.controls.update();
     }
+  }, [guidedStep, activeTab]);
+
+  const loadTemplate = async () => {
+    const img = new Image();
+    img.onload = () => {
+      if (skinCanvasRef.current && editorCanvasRef.current) {
+        const sCtx = skinCanvasRef.current.getContext('2d');
+        const eCtx = editorCanvasRef.current.getContext('2d');
+        if (sCtx && eCtx) {
+          sCtx.clearRect(0, 0, SKIN_CONFIG.DIMENSIONS, SKIN_CONFIG.DIMENSIONS);
+          sCtx.drawImage(img, 0, 0);
+
+          eCtx.clearRect(0, 0, editorCanvasRef.current.width, editorCanvasRef.current.height);
+          if (activeTab === UI_CONFIG.TABS.GUIDED_EDITOR) {
+            const part = PARTS[guidedStep];
+            eCtx.drawImage(
+              img,
+              part.tx, part.ty, part.w, part.h,
+              0, 0, part.w, part.h
+            );
+          } else {
+            eCtx.drawImage(img, 0, 0);
+          }
+          
+          updateViewerSkin();
+          setGeneratedParts({ "template": "loaded" }); // To trigger download button visibility
+        }
+      }
+    };
+    img.src = feinbergTemplate;
   };
 
-  const getCroppedImgBase64 = (): string | null => {
-    const image = imgRef.current;
-    if (!image || !crop) return null;
-
-    const canvas = document.createElement('canvas');
-    const scaleX = image.naturalWidth / image.width;
-    const scaleY = image.naturalHeight / image.height;
-    canvas.width = crop.width * scaleX;
-    canvas.height = crop.height * scaleY;
-    const ctx = canvas.getContext('2d');
-
-    if (!ctx) return null;
-
-    ctx.drawImage(
-      image,
-      crop.x * scaleX,
-      crop.y * scaleY,
-      crop.width * scaleX,
-      crop.height * scaleY,
-      0,
-      0,
-      crop.width * scaleX,
-      crop.height * scaleY
-    );
-
-    return canvas.toDataURL('image/png');
-  };
-
-  const paintPixel = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const paintPixel = (e: React.MouseEvent<HTMLCanvasElement>, isGuided: boolean = false) => {
     if (!editorCanvasRef.current || !skinCanvasRef.current) return;
 
     const rect = editorCanvasRef.current.getBoundingClientRect();
-    const scaleX = 64 / rect.width;
-    const scaleY = 64 / rect.height;
+    let x, y;
 
-    const x = Math.floor((e.clientX - rect.left) * scaleX);
-    const y = Math.floor((e.clientY - rect.top) * scaleY);
+    if (isGuided) {
+      const part = PARTS[guidedStep];
+      const scaleX = part.w / rect.width;
+      const scaleY = part.h / rect.height;
+      x = part.tx + Math.floor((e.clientX - rect.left) * scaleX);
+      y = part.ty + Math.floor((e.clientY - rect.top) * scaleY);
+    } else {
+      const scaleX = SKIN_CONFIG.DIMENSIONS / rect.width;
+      const scaleY = SKIN_CONFIG.DIMENSIONS / rect.height;
+      x = Math.floor((e.clientX - rect.left) * scaleX);
+      y = Math.floor((e.clientY - rect.top) * scaleY);
+    }
 
     const sCtx = skinCanvasRef.current.getContext('2d');
     const eCtx = editorCanvasRef.current.getContext('2d');
 
     if (sCtx && eCtx) {
-      if (editorColor === 'transparent') {
+      const part = PARTS[guidedStep];
+      const editorX = isGuided ? x - part.tx : x;
+      const editorY = isGuided ? y - part.ty : y;
+
+      if (editorColor === SKIN_CONFIG.DEFAULT_EDITOR_COLOR) {
         sCtx.clearRect(x, y, 1, 1);
-        eCtx.clearRect(x, y, 1, 1);
+        eCtx.clearRect(editorX, editorY, 1, 1);
       } else {
         sCtx.fillStyle = editorColor;
         sCtx.fillRect(x, y, 1, 1);
         eCtx.fillStyle = editorColor;
-        eCtx.fillRect(x, y, 1, 1);
+        eCtx.fillRect(editorX, editorY, 1, 1);
       }
       updateViewerSkin();
     }
+  };
+
+  const updateHoveredPart = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (!editorCanvasRef.current) return;
+    const rect = editorCanvasRef.current.getBoundingClientRect();
+    const scaleX = SKIN_CONFIG.DIMENSIONS / rect.width;
+    const scaleY = SKIN_CONFIG.DIMENSIONS / rect.height;
+    const x = Math.floor((e.clientX - rect.left) * scaleX);
+    const y = Math.floor((e.clientY - rect.top) * scaleY);
+
+    const part = PARTS.find(p => x >= p.tx && x < p.tx + p.w && y >= p.ty && y < p.ty + p.h);
+    setHoveredPart(part ? part.label : "Empty / Transparent Area");
   };
 
   const handleEditorMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -196,6 +214,7 @@ function App() {
   };
 
   const handleEditorMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    updateHoveredPart(e);
     if (!isDrawing) return;
     paintPixel(e);
   };
@@ -204,11 +223,11 @@ function App() {
     setPaletteLoading(true);
     try {
       if (headRefs.length > 0) {
-        const hPal = await invoke<string[]>("extract_palette", { imagesBase64: headRefs, k: 5 });
+        const hPal = await invoke<string[]>("extract_palette", { imagesBase64: headRefs, k: SKIN_CONFIG.K_CLUSTERS_HEAD });
         setHeadPalette(hPal);
       }
       if (bodyRefs.length > 0) {
-        const bPal = await invoke<string[]>("extract_palette", { imagesBase64: bodyRefs, k: 10 });
+        const bPal = await invoke<string[]>("extract_palette", { imagesBase64: bodyRefs, k: SKIN_CONFIG.K_CLUSTERS_BODY });
         setBodyPalette(bPal);
       }
     } catch (e) {
@@ -217,61 +236,24 @@ function App() {
     setPaletteLoading(false);
   };
 
-  const handleProcessPart = async () => {
-    const part = PARTS.find(p => p.id === selectedPartId);
-    if (!part || !crop) return;
+  const removeHeadRef = (index: number) => {
+    setHeadRefs(prev => prev.filter((_, i) => i !== index));
+  };
 
-    const base64 = getCroppedImgBase64();
-    if (!base64) return;
-
-    let activePalette: string[] = [];
-    if (paletteTarget === "head") activePalette = headPalette;
-    if (paletteTarget === "body") activePalette = bodyPalette;
-    if (paletteTarget === "both") activePalette = [...headPalette, ...bodyPalette];
-
-    if (activePalette.length === 0) {
-      alert("Selected palette is empty! Please extract colors in the Palette tab first.");
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const resultBase64 = await invoke<string>("process_crop", {
-        imageBase64: base64,
-        targetW: part.w,
-        targetH: part.h,
-        palette: activePalette
-      });
-
-      const img = new Image();
-      img.onload = () => {
-        if (skinCanvasRef.current) {
-          const ctx = skinCanvasRef.current.getContext('2d');
-          if (ctx) {
-            ctx.drawImage(img, part.tx, part.ty);
-            updateViewerSkin();
-          }
-        }
-        setGeneratedParts(prev => ({ ...prev, [part.id]: resultBase64 }));
-        setLoading(false);
-      };
-      img.src = resultBase64;
-    } catch (e) {
-      console.error("Failed to process:", e);
-      setLoading(false);
-    }
+  const removeBodyRef = (index: number) => {
+    setBodyRefs(prev => prev.filter((_, i) => i !== index));
   };
 
   const handleDownload = async () => {
     if (skinCanvasRef.current) {
       try {
-        const dataUrl = skinCanvasRef.current.toDataURL("image/png");
+        const dataUrl = skinCanvasRef.current.toDataURL(SKIN_CONFIG.EXPORT_MIME_TYPE);
         const filePath = await save({
           filters: [{
             name: 'PNG Image',
             extensions: ['png']
           }],
-          defaultPath: 'skin.png'
+          defaultPath: SKIN_CONFIG.DEFAULT_EXPORT_FILENAME
         });
 
         if (filePath) {
@@ -285,200 +267,277 @@ function App() {
 
   return (
     <div className="app-container">
-      <div className="sidebar">
+      {/* LEFT COLUMN: Editor & Palette */}
+      <div className="column editor-col">
         <div className="header">
           <h1>Minecraft Skin Gen</h1>
           <p>K-Means Pixelization & Assembly</p>
         </div>
 
         <div className="tabs">
-          <button className={`tab-btn ${activeTab === 'palette' ? 'active' : ''}`} onClick={() => setActiveTab('palette')}>
-            <Palette size={16} className={activeTab === 'palette' ? '' : 'icon-muted'} /> Palette
+          <button className={`tab-btn ${activeTab === UI_CONFIG.TABS.PALETTE ? 'active' : ''}`} onClick={() => setActiveTab(UI_CONFIG.TABS.PALETTE)}>
+            <Palette size={UI_CONFIG.ICON_SIZE_TABS} /> 1. Palette
           </button>
-          <button className={`tab-btn ${activeTab === 'mapping' ? 'active' : ''}`} onClick={() => setActiveTab('mapping')}>
-            <CropIcon size={16} className={activeTab === 'mapping' ? '' : 'icon-muted'} /> Mapping
+          <button className={`tab-btn ${activeTab === UI_CONFIG.TABS.GUIDED_EDITOR ? 'active' : ''}`} onClick={() => setActiveTab(UI_CONFIG.TABS.GUIDED_EDITOR)}>
+            <Wand2 size={UI_CONFIG.ICON_SIZE_TABS} /> 2. Guided
           </button>
-          <button className={`tab-btn ${activeTab === 'editor' ? 'active' : ''}`} onClick={() => setActiveTab('editor')}>
-            <Edit3 size={16} className={activeTab === 'editor' ? '' : 'icon-muted'} /> Editor
+          <button className={`tab-btn ${activeTab === UI_CONFIG.TABS.FREEHAND_EDITOR ? 'active' : ''}`} onClick={() => setActiveTab(UI_CONFIG.TABS.FREEHAND_EDITOR)}>
+            <Edit3 size={UI_CONFIG.ICON_SIZE_TABS} /> 3. Overview
           </button>
         </div>
 
-        {activeTab === 'palette' && (
-          <div className="palette-section" style={{ position: 'relative' }}>
-            {paletteLoading && (
-              <div className="loading-overlay">
-                <RefreshCw className="animate-spin" size={32} />
-                <p>Analyzing colors...</p>
-              </div>
-            )}
-            <h3>Head References</h3>
-            <label className="upload-box" style={{ padding: '16px' }}>
-              <input type="file" multiple accept="image/*" onChange={(e) => {
-                Array.from(e.target.files || []).forEach(f => {
-                  const r = new FileReader();
-                  r.onload = () => setHeadRefs(p => [...p, r.result as string]);
-                  r.readAsDataURL(f);
-                });
-              }} style={{ display: 'none' }} />
-              <Upload className="icon" size={24} style={{ margin: '0 auto 8px' }} />
-              <p>Drop head images ({headRefs.length})</p>
-            </label>
-            {headPalette.length > 0 && (
-              <div className="swatches">
-                {headPalette.map(c => <div key={c} className="swatch" style={{ backgroundColor: c }} title={c} />)}
-              </div>
-            )}
-
-            <h3>Body References</h3>
-            <label className="upload-box" style={{ padding: '16px' }}>
-              <input type="file" multiple accept="image/*" onChange={(e) => {
-                Array.from(e.target.files || []).forEach(f => {
-                  const r = new FileReader();
-                  r.onload = () => setBodyRefs(p => [...p, r.result as string]);
-                  r.readAsDataURL(f);
-                });
-              }} style={{ display: 'none' }} />
-              <Upload className="icon" size={24} style={{ margin: '0 auto 8px' }} />
-              <p>Drop body images ({bodyRefs.length})</p>
-            </label>
-            {bodyPalette.length > 0 && (
-              <div className="swatches">
-                {bodyPalette.map(c => <div key={c} className="swatch" style={{ backgroundColor: c }} title={c} />)}
-              </div>
-            )}
-
-            <button className="btn" onClick={handleExtractPalette} disabled={paletteLoading || (headRefs.length === 0 && bodyRefs.length === 0)}>
-              {paletteLoading ? <RefreshCw className="animate-spin" /> : null}
-              {paletteLoading ? "Extracting..." : "Extract Palettes"}
-            </button>
-          </div>
-        )}
-
-        {activeTab === 'mapping' && (
-          <>
-            {!imgSrc ? (
-              <label className="upload-box">
-                <input type="file" accept="image/*" onChange={onSelectFile} style={{ display: 'none' }} />
-                <Upload className="icon" size={32} />
-                <p>Click or Drag to Upload Texture Image</p>
+        <div className="scroll-content" style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          {activeTab === UI_CONFIG.TABS.PALETTE && (
+            <div className="palette-section" style={{ position: 'relative' }}>
+              {paletteLoading && (
+                <div className="loading-overlay">
+                  <RefreshCw className="animate-spin" size={UI_CONFIG.ICON_SIZE_LOADING} />
+                  <p>Analyzing colors...</p>
+                </div>
+              )}
+              <h3>Head References</h3>
+              <label className="upload-box" style={{ padding: UI_CONFIG.UPLOAD_BOX_PADDING }}>
+                <input type="file" multiple accept="image/*" onChange={(e) => {
+                  Array.from(e.target.files || []).forEach(f => {
+                    const r = new FileReader();
+                    r.onload = () => setHeadRefs(p => [...p, r.result as string]);
+                    r.readAsDataURL(f);
+                  });
+                }} style={{ display: 'none' }} />
+                <Upload className="icon" size={UI_CONFIG.ICON_SIZE_UPLOAD} style={{ margin: '0 auto 8px' }} />
+                <p>Drop head images ({headRefs.length})</p>
               </label>
-            ) : (
-              <div className="upload-box has-image">
-                <ReactCrop crop={crop} onChange={c => setCrop(c)}>
-                  <img ref={imgRef} src={imgSrc} className="preview-img" alt="Source" />
-                </ReactCrop>
-                <label className="btn btn-secondary" style={{ marginTop: '16px', display: 'flex', cursor: 'pointer' }}>
-                  <input type="file" accept="image/*" onChange={onSelectFile} style={{ display: 'none' }} />
-                  <Upload size={18} /> Upload Different Image
-                </label>
-              </div>
-            )}
 
-            {imgSrc && (
-              <div className="controls-section">
-                <div className="control-group">
-                  <label>Selected Part</label>
-                  <div className="visual-picker">
-                    <div className="body-layout">
-                      <div className={`limb-head ${selectedPartId.startsWith('head') ? 'active' : ''}`} onClick={() => { setSelectedPartId("head_front"); setPaletteTarget("head"); }} title="Head"></div>
-                      <div className={`limb-torso ${selectedPartId.startsWith('torso') ? 'active' : ''}`} onClick={() => { setSelectedPartId("torso_front"); setPaletteTarget("body"); }} title="Torso"></div>
-                      <div className={`limb-arm-l ${selectedPartId.startsWith('arm_left') ? 'active' : ''}`} onClick={() => { setSelectedPartId("arm_left_front"); setPaletteTarget("body"); }} title="Left Arm"></div>
-                      <div className={`limb-arm-r ${selectedPartId.startsWith('arm_right') ? 'active' : ''}`} onClick={() => { setSelectedPartId("arm_right_front"); setPaletteTarget("body"); }} title="Right Arm"></div>
-                      <div className={`limb-leg-l ${selectedPartId.startsWith('leg_left') ? 'active' : ''}`} onClick={() => { setSelectedPartId("leg_left_front"); setPaletteTarget("body"); }} title="Left Leg"></div>
-                      <div className={`limb-leg-r ${selectedPartId.startsWith('leg_right') ? 'active' : ''}`} onClick={() => { setSelectedPartId("leg_right_front"); setPaletteTarget("body"); }} title="Right Leg"></div>
+              {headRefs.length > 0 && (
+                <div className="ref-images">
+                  {headRefs.map((src, idx) => (
+                    <div key={idx} className="ref-image-item">
+                      <img src={src} alt={`Head ref ${idx}`} />
+                      <button className="remove-ref-btn" onClick={() => removeHeadRef(idx)}>
+                        <X size={UI_CONFIG.ICON_SIZE_X} />
+                      </button>
                     </div>
-                    <div className="face-selector">
-                      {PARTS.filter(p => {
-                        const prefix = selectedPartId.split('_').slice(0, -1).join('_');
-                        return p.id.startsWith(prefix);
-                      }).map(p => (
-                        <button
-                          key={p.id}
-                          className={`face-btn ${selectedPartId === p.id ? 'active' : ''}`}
-                          onClick={() => setSelectedPartId(p.id)}
-                        >
-                          {p.label.split(' - ')[1]}
-                        </button>
-                      ))}
+                  ))}
+                </div>
+              )}
+
+              <div className="head-palette-section">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                  <h4 style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)' }}>Head Palette & Eyes</h4>
+                </div>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                  {/* Eye Colors */}
+                  <input
+                    type="color"
+                    value={eyeLeftColor}
+                    onChange={(e) => setEyeLeftColor(e.target.value)}
+                    className="eye-picker"
+                    title="Left Eye Color"
+                  />
+                  <input
+                    type="color"
+                    value={eyeRightColor}
+                    onChange={(e) => setEyeRightColor(e.target.value)}
+                    className="eye-picker"
+                    title="Right Eye Color"
+                  />
+                  
+                  {/* Extracted Head Swatches */}
+                  {headPalette.map(c => (
+                    <div key={c} className="swatch" style={{ backgroundColor: c }} title={c} />
+                  ))}
+                </div>
+              </div>
+
+              <h3>Body References</h3>
+              <label className="upload-box" style={{ padding: UI_CONFIG.UPLOAD_BOX_PADDING }}>
+                <input type="file" multiple accept="image/*" onChange={(e) => {
+                  Array.from(e.target.files || []).forEach(f => {
+                    const r = new FileReader();
+                    r.onload = () => setBodyRefs(p => [...p, r.result as string]);
+                    r.readAsDataURL(f);
+                  });
+                }} style={{ display: 'none' }} />
+                <Upload className="icon" size={UI_CONFIG.ICON_SIZE_UPLOAD} style={{ margin: '0 auto 8px' }} />
+                <p>Drop body images ({bodyRefs.length})</p>
+              </label>
+
+              {bodyRefs.length > 0 && (
+                <div className="ref-images">
+                  {bodyRefs.map((src, idx) => (
+                    <div key={idx} className="ref-image-item">
+                      <img src={src} alt={`Body ref ${idx}`} />
+                      <button className="remove-ref-btn" onClick={() => removeBodyRef(idx)}>
+                        <X size={UI_CONFIG.ICON_SIZE_X} />
+                      </button>
                     </div>
+                  ))}
+                </div>
+              )}
+
+              {bodyPalette.length > 0 && (
+                <div className="swatches">
+                  {bodyPalette.map(c => <div key={c} className="swatch" style={{ backgroundColor: c }} title={c} />)}
+                </div>
+              )}
+
+              <button className="btn" onClick={handleExtractPalette} disabled={paletteLoading || (headRefs.length === 0 && bodyRefs.length === 0)}>
+                {paletteLoading ? <RefreshCw className="animate-spin" /> : null}
+                {paletteLoading ? "Extracting..." : "Extract Palettes"}
+              </button>
+
+
+            </div>
+          )}
+
+          {activeTab === UI_CONFIG.TABS.GUIDED_EDITOR && (
+            <div className="palette-section">
+              <div className="step-info">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div>
+                    <p style={{ margin: 0, textTransform: 'uppercase', letterSpacing: '1px', fontWeight: 700, fontSize: '10px', color: 'var(--primary)' }}>Step {guidedStep + 1} of {PARTS.length}</p>
+                    <h3>{PARTS[guidedStep].label}</h3>
                   </div>
                 </div>
+                <div className="guided-progress">
+                  <div className="guided-progress-bar" style={{ width: `${((guidedStep + 1) / PARTS.length) * 100}%` }} />
+                </div>
+              </div>
 
+              <div className="control-group">
+                <div className="swatches">
+                  <div
+                    className={`swatch ${editorColor === SKIN_CONFIG.DEFAULT_EDITOR_COLOR ? 'selected' : ''}`}
+                    style={{ background: `repeating-conic-gradient(#808080 0% 25%, transparent 0% 50%) 50% / 10px 10px` }}
+                    onClick={() => setEditorColor(SKIN_CONFIG.DEFAULT_EDITOR_COLOR)}
+                    title="Eraser"
+                  />
+                  {[...headPalette, ...bodyPalette].map(c => (
+                    <div
+                      key={c}
+                      className={`swatch ${editorColor === c ? 'selected' : ''}`}
+                      style={{ backgroundColor: c }}
+                      onClick={() => setEditorColor(c)}
+                    />
+                  ))}
+                </div>
+              </div>
 
-                <button className="btn" onClick={handleProcessPart} disabled={!crop || loading}>
-                  {loading ? <RefreshCw className="animate-spin" /> : <CropIcon size={18} />}
-                  {loading ? "Processing..." : "Pixelize & Map Part"}
+              <div className="canvas-container-guided">
+                <canvas
+                  ref={editorCanvasRef}
+                  width={PARTS[guidedStep].w}
+                  height={PARTS[guidedStep].h}
+                  style={{ width: '100%', height: '100%', imageRendering: 'pixelated', cursor: 'crosshair' }}
+                  onMouseDown={(e) => { setIsDrawing(true); paintPixel(e, true); }}
+                  onMouseMove={(e) => isDrawing && paintPixel(e, true)}
+                  onMouseUp={() => setIsDrawing(false)}
+                  onMouseLeave={() => setIsDrawing(false)}
+                />
+              </div>
+
+              <div className="guided-nav">
+                <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setGuidedStep(s => Math.max(0, s - 1))} disabled={guidedStep === 0}>
+                  <ChevronLeft size={18} /> Previous
+                </button>
+                <button className="btn" style={{ flex: 1 }} onClick={() => {
+                  if (guidedStep === PARTS.length - 1) {
+                    setActiveTab(UI_CONFIG.TABS.FREEHAND_EDITOR);
+                  } else {
+                    setGuidedStep(s => s + 1);
+                  }
+                }}>
+                   {guidedStep === PARTS.length - 1 ? "Finish & Overview" : "Next Face"} <ChevronRight size={18} />
                 </button>
               </div>
-            )}
-          </>
-        )}
+            </div>
+          )}
 
-        {activeTab === 'editor' && (
-          <div className="palette-section">
-            <h3>Manual Pixel Editor</h3>
-
-            <div className="control-group">
-              <label>Select Color</label>
-              <div className="swatches" style={{ marginBottom: '8px' }}>
-                <div
-                  className={`swatch ${editorColor === 'transparent' ? 'selected' : ''}`}
-                  style={{ background: 'repeating-conic-gradient(#808080 0% 25%, transparent 0% 50%) 50% / 10px 10px' }}
-                  onClick={() => setEditorColor('transparent')}
-                  title="Eraser"
-                />
-                {[...headPalette, ...bodyPalette].map(c => (
+          {activeTab === UI_CONFIG.TABS.FREEHAND_EDITOR && (
+            <div className="palette-section">
+              <div className="control-group">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                  <label>Full Editor</label>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <button className="btn btn-secondary" style={{ padding: '4px 8px', fontSize: '11px' }} onClick={loadTemplate}>
+                      Load Template
+                    </button>
+                  </div>
+                </div>
+                <div className="swatches" style={{ marginBottom: '8px' }}>
                   <div
-                    key={c}
-                    className={`swatch ${editorColor === c ? 'selected' : ''}`}
-                    style={{ backgroundColor: c }}
-                    onClick={() => setEditorColor(c)}
-                    title={c}
+                    className={`swatch ${editorColor === SKIN_CONFIG.DEFAULT_EDITOR_COLOR ? 'selected' : ''}`}
+                    style={{ background: `repeating-conic-gradient(#808080 0% 25%, transparent 0% 50%) 50% / 10px 10px` }}
+                    onClick={() => setEditorColor(SKIN_CONFIG.DEFAULT_EDITOR_COLOR)}
                   />
-                ))}
+                  {[...headPalette, ...bodyPalette].map(c => (
+                    <div
+                      key={c}
+                      className={`swatch ${editorColor === c ? 'selected' : ''}`}
+                      style={{ backgroundColor: c }}
+                      onClick={() => setEditorColor(c)}
+                    />
+                  ))}
+                </div>
               </div>
-              <input type="color" value={editorColor === 'transparent' ? '#000000' : editorColor} onChange={e => setEditorColor(e.target.value)} />
-            </div>
 
-            <div style={{ position: 'relative', width: '100%', aspectRatio: '1/1', background: 'repeating-conic-gradient(rgba(255,255,255,0.03) 0% 25%, transparent 0% 50%) 50% / 20px 20px', borderRadius: '8px', overflow: 'hidden', border: '1px solid var(--border-glass)' }}>
-              <canvas
-                ref={editorCanvasRef}
-                width={64}
-                height={64}
-                style={{ width: '100%', height: '100%', imageRendering: 'pixelated', cursor: 'crosshair' }}
-                onMouseDown={handleEditorMouseDown}
-                onMouseMove={handleEditorMouseMove}
-                onMouseUp={() => setIsDrawing(false)}
-                onMouseLeave={() => setIsDrawing(false)}
-              />
+              <div className="control-group">
+                <div style={{ position: 'relative', width: '100%', aspectRatio: '1/1', background: `repeating-conic-gradient(rgba(255,255,255,0.03) 0% 25%, transparent 0% 50%) 50% / ${UI_CONFIG.GRID_PATTERN_SIZE} ${UI_CONFIG.GRID_PATTERN_SIZE}`, borderRadius: '8px', overflow: 'hidden', border: '1px solid var(--border-glass)' }}>
+                  <canvas
+                    ref={editorCanvasRef}
+                    width={SKIN_CONFIG.DIMENSIONS}
+                    height={SKIN_CONFIG.DIMENSIONS}
+                    style={{ width: '100%', height: '100%', imageRendering: 'pixelated', cursor: 'crosshair' }}
+                    onMouseDown={(e) => { setIsDrawing(true); paintPixel(e); }}
+                    onMouseMove={(e) => { updateHoveredPart(e); if (isDrawing) paintPixel(e); }}
+                    onMouseUp={() => setIsDrawing(false)}
+                    onMouseLeave={() => { setIsDrawing(false); setHoveredPart(null); }}
+                  />
+                </div>
+                <div style={{ minHeight: '24px', marginTop: '8px', padding: '8px', background: 'rgba(99, 102, 241, 0.1)', borderRadius: '6px', border: '1px solid var(--primary)' }}>
+                  {hoveredPart ? (
+                    <div style={{ fontSize: '13px', color: '#a5b4fc', fontWeight: '700', textAlign: 'center' }}>
+                      <Edit3 size={UI_CONFIG.ICON_SIZE_X} style={{ marginRight: '6px' }} /> {hoveredPart}
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', textAlign: 'center' }}>
+                      Hover over the canvas to see part labels
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
-            <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '8px' }}>Click and drag on the 64x64 canvas above to modify pixels manually.</p>
-          </div>
-        )}
+          )}
+        </div>
 
         {Object.keys(generatedParts).length > 0 && (
-          <button className="btn btn-secondary" onClick={handleDownload}>
-            <Download size={18} /> Download Skin (64x64)
+          <button className="btn" onClick={handleDownload} style={{ marginTop: 'auto' }}>
+            <Download size={UI_CONFIG.ICON_SIZE_ACTION} /> Download Skin
           </button>
         )}
       </div>
 
-      <div className="main-content">
-        <div className="canvas-container" ref={viewerContainerRef}>
+      {/* MIDDLE COLUMN: Our Skin Preview */}
+      <div className="column skin-col">
+        <div className="col-header">
+          <Edit3 size={14} color="#a5b4fc" />
+          <h2>Skin</h2>
         </div>
+        <div className="viewer-container" ref={viewerContainerRef}>
+          {/* SkinViewer canvas will be appended here */}
+        </div>
+        <canvas ref={skinCanvasRef} width={SKIN_CONFIG.DIMENSIONS} height={SKIN_CONFIG.DIMENSIONS} style={{ display: 'none' }} />
+      </div>
 
-        <canvas ref={skinCanvasRef} width={64} height={64} style={{ display: 'none' }} />
-
-        {Object.keys(generatedParts).length > 0 && (
-          <div className="generated-parts">
-            {Object.entries(generatedParts).map(([id, src]) => (
-              <div key={id} className="part-thumb-wrapper">
-                <img src={src} className="part-thumb" alt={id} />
-                <span>{PARTS.find(p => p.id === id)?.label.split(' - ')[0]}</span>
-              </div>
-            ))}
-          </div>
-        )}
+      {/* RIGHT COLUMN: Feinberg Template Preview */}
+      <div className="column template-col">
+        <div className="col-header">
+          <Palette size={14} color="#a5b4fc" />
+          <h2>Ref</h2>
+        </div>
+        <div className="viewer-container" ref={templateViewerContainerRef}>
+          {/* SkinViewer canvas will be appended here */}
+        </div>
       </div>
     </div>
   );
