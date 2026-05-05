@@ -126,35 +126,55 @@ function App() {
     }
   }, [guidedStep, activeTab]);
 
-  const loadTemplate = async () => {
-    const img = new Image();
-    img.onload = () => {
-      if (skinCanvasRef.current && editorCanvasRef.current) {
-        const sCtx = skinCanvasRef.current.getContext('2d');
-        const eCtx = editorCanvasRef.current.getContext('2d');
-        if (sCtx && eCtx) {
-          sCtx.clearRect(0, 0, SKIN_CONFIG.DIMENSIONS, SKIN_CONFIG.DIMENSIONS);
-          sCtx.drawImage(img, 0, 0);
+  const handleLoadSkin = () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/png';
+    input.style.display = 'none';
+    document.body.appendChild(input);
 
-          eCtx.clearRect(0, 0, editorCanvasRef.current.width, editorCanvasRef.current.height);
-          if (activeTab === UI_CONFIG.TABS.GUIDED_EDITOR) {
-            const part = PARTS[guidedStep];
-            eCtx.drawImage(
-              img,
-              part.tx, part.ty, part.w, part.h,
-              0, 0, part.w, part.h
-            );
-          } else {
-            eCtx.drawImage(img, 0, 0);
-          }
-          
-          updateViewerSkin();
-          setGeneratedParts({ "template": "loaded" }); // To trigger download button visibility
-        }
+    input.onchange = (e) => {
+      const file = (e.target as HTMLInputElement).files?.[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (re) => {
+          const img = new Image();
+          img.onload = () => {
+            if (skinCanvasRef.current && editorCanvasRef.current) {
+              const sCtx = skinCanvasRef.current.getContext('2d');
+              const eCtx = editorCanvasRef.current.getContext('2d');
+              if (sCtx && eCtx) {
+                // Ensure skin canvas is 64x64
+                sCtx.clearRect(0, 0, SKIN_CONFIG.DIMENSIONS, SKIN_CONFIG.DIMENSIONS);
+                sCtx.drawImage(img, 0, 0, SKIN_CONFIG.DIMENSIONS, SKIN_CONFIG.DIMENSIONS);
+                
+                // Update editor canvas
+                eCtx.clearRect(0, 0, editorCanvasRef.current.width, editorCanvasRef.current.height);
+                if (activeTab === UI_CONFIG.TABS.GUIDED_EDITOR) {
+                  const part = PARTS[guidedStep];
+                  // Draw the specific part from the newly loaded image
+                  eCtx.drawImage(img, part.tx, part.ty, part.w, part.h, 0, 0, part.w, part.h);
+                } else {
+                  eCtx.drawImage(img, 0, 0, editorCanvasRef.current.width, editorCanvasRef.current.height);
+                }
+                
+                updateViewerSkin();
+                // Trigger re-render to sync any other components
+                setGeneratedParts(prev => ({ ...prev, lastLoad: Date.now().toString() }));
+              }
+            }
+          };
+          img.src = re.target?.result as string;
+        };
+        reader.readAsDataURL(file);
       }
+      document.body.removeChild(input);
     };
-    img.src = feinbergTemplate;
+    
+    input.click();
   };
+
+
 
   const paintPixel = (e: React.MouseEvent<HTMLCanvasElement>, isGuided: boolean = false) => {
     if (!editorCanvasRef.current || !skinCanvasRef.current) return;
@@ -459,8 +479,8 @@ function App() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                   <label>Full Editor</label>
                   <div style={{ display: 'flex', gap: '8px' }}>
-                    <button className="btn btn-secondary" style={{ padding: '4px 8px', fontSize: '11px' }} onClick={loadTemplate}>
-                      Load Template
+                    <button className="btn btn-secondary" style={{ padding: '4px 8px', fontSize: '11px' }} onClick={handleLoadSkin}>
+                      Load Skin File
                     </button>
                   </div>
                 </div>
