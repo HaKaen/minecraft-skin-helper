@@ -21,6 +21,7 @@ function App() {
 
   const [editorColor, setEditorColor] = useState<string>(SKIN_CONFIG.DEFAULT_EDITOR_COLOR);
   const [isDrawing, setIsDrawing] = useState(false);
+  const [showOuterLayer, setShowOuterLayer] = useState(true);
   const [hoveredPart, setHoveredPart] = useState<string | null>(null);
   const editorCanvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -56,11 +57,26 @@ function App() {
             0, 0, part.w, part.h            // Destination
           );
         } else if (activeTab === UI_CONFIG.TABS.FREEHAND_EDITOR) {
-          eCtx.drawImage(skinCanvasRef.current, 0, 0);
+          if (showOuterLayer) {
+            eCtx.drawImage(skinCanvasRef.current, 0, 0);
+          } else {
+            // Draw stripped version
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = skinCanvasRef.current.width;
+            tempCanvas.height = skinCanvasRef.current.height;
+            const tempCtx = tempCanvas.getContext('2d');
+            if (tempCtx) {
+              tempCtx.drawImage(skinCanvasRef.current, 0, 0);
+              PARTS.filter(p => p.layer === 2).forEach(p => {
+                tempCtx.clearRect(p.tx, p.ty, p.w, p.h);
+              });
+              eCtx.drawImage(tempCanvas, 0, 0);
+            }
+          }
         }
       }
     }
-  }, [activeTab, generatedParts, guidedStep]);
+  }, [activeTab, generatedParts, guidedStep, showOuterLayer]);
 
   useEffect(() => {
     if (viewerContainerRef.current && !viewerRef.current) {
@@ -105,12 +121,60 @@ function App() {
     }
   }, []);
 
+  const stripOuterLayer = (canvas: HTMLCanvasElement): string => {
+    const tempCanvas = document.createElement('canvas');
+    tempCanvas.width = canvas.width;
+    tempCanvas.height = canvas.height;
+    const ctx = tempCanvas.getContext('2d');
+    if (!ctx) return canvas.toDataURL();
+
+    ctx.drawImage(canvas, 0, 0);
+    PARTS.filter(p => p.layer === 2).forEach(p => {
+      ctx.clearRect(p.tx, p.ty, p.w, p.h);
+    });
+    return tempCanvas.toDataURL();
+  };
+
   const updateViewerSkin = () => {
     if (skinCanvasRef.current && viewerRef.current) {
-      const dataUrl = skinCanvasRef.current.toDataURL(SKIN_CONFIG.EXPORT_MIME_TYPE);
-      viewerRef.current.loadSkin(dataUrl);
+      if (showOuterLayer) {
+        const dataUrl = skinCanvasRef.current.toDataURL(SKIN_CONFIG.EXPORT_MIME_TYPE);
+        viewerRef.current.loadSkin(dataUrl);
+      } else {
+        const dataUrl = stripOuterLayer(skinCanvasRef.current);
+        viewerRef.current.loadSkin(dataUrl);
+      }
     }
   };
+
+  const updateTemplateViewerSkin = () => {
+    if (templateViewerRef.current) {
+      const img = new Image();
+      img.onload = () => {
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = SKIN_CONFIG.DIMENSIONS;
+        tempCanvas.height = SKIN_CONFIG.DIMENSIONS;
+        const ctx = tempCanvas.getContext('2d');
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, SKIN_CONFIG.DIMENSIONS, SKIN_CONFIG.DIMENSIONS);
+          if (showOuterLayer) {
+            templateViewerRef.current?.loadSkin(tempCanvas.toDataURL());
+          } else {
+            PARTS.filter(p => p.layer === 2).forEach(p => {
+              ctx.clearRect(p.tx, p.ty, p.w, p.h);
+            });
+            templateViewerRef.current?.loadSkin(tempCanvas.toDataURL());
+          }
+        }
+      };
+      img.src = feinbergTemplate;
+    }
+  };
+
+  useEffect(() => {
+    updateViewerSkin();
+    updateTemplateViewerSkin();
+  }, [showOuterLayer]);
 
   useEffect(() => {
     if (activeTab === UI_CONFIG.TABS.GUIDED_EDITOR && viewerRef.current) {
@@ -147,7 +211,7 @@ function App() {
                 // Ensure skin canvas is 64x64
                 sCtx.clearRect(0, 0, SKIN_CONFIG.DIMENSIONS, SKIN_CONFIG.DIMENSIONS);
                 sCtx.drawImage(img, 0, 0, SKIN_CONFIG.DIMENSIONS, SKIN_CONFIG.DIMENSIONS);
-                
+
                 // Update editor canvas
                 eCtx.clearRect(0, 0, editorCanvasRef.current.width, editorCanvasRef.current.height);
                 if (activeTab === UI_CONFIG.TABS.GUIDED_EDITOR) {
@@ -157,7 +221,7 @@ function App() {
                 } else {
                   eCtx.drawImage(img, 0, 0, editorCanvasRef.current.width, editorCanvasRef.current.height);
                 }
-                
+
                 updateViewerSkin();
                 // Trigger re-render to sync any other components
                 setGeneratedParts(prev => ({ ...prev, lastLoad: Date.now().toString() }));
@@ -170,7 +234,7 @@ function App() {
       }
       document.body.removeChild(input);
     };
-    
+
     input.click();
   };
 
@@ -226,17 +290,6 @@ function App() {
 
     const part = PARTS.find(p => x >= p.tx && x < p.tx + p.w && y >= p.ty && y < p.ty + p.h);
     setHoveredPart(part ? part.label : "Empty / Transparent Area");
-  };
-
-  const handleEditorMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    setIsDrawing(true);
-    paintPixel(e);
-  };
-
-  const handleEditorMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    updateHoveredPart(e);
-    if (!isDrawing) return;
-    paintPixel(e);
   };
 
   const handleExtractPalette = async () => {
@@ -343,7 +396,7 @@ function App() {
 
               <div className="head-palette-section">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <h4 style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)' }}>Head Palette & Eyes</h4>
+                  <h4 style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)' }}>Eyes & Head Palette</h4>
                 </div>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                   {/* Eye Colors */}
@@ -361,7 +414,7 @@ function App() {
                     className="eye-picker"
                     title="Right Eye Color"
                   />
-                  
+
                   {/* Extracted Head Swatches */}
                   {headPalette.map(c => (
                     <div key={c} className="swatch" style={{ backgroundColor: c }} title={c} />
@@ -467,7 +520,7 @@ function App() {
                     setGuidedStep(s => s + 1);
                   }
                 }}>
-                   {guidedStep === PARTS.length - 1 ? "Finish & Overview" : "Next Face"} <ChevronRight size={18} />
+                  {guidedStep === PARTS.length - 1 ? "Finish & Overview" : "Next Face"} <ChevronRight size={18} />
                 </button>
               </div>
             </div>
@@ -478,8 +531,35 @@ function App() {
               <div className="control-group">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                   <label>Full Editor</label>
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <button className="btn btn-secondary" style={{ padding: '4px 8px', fontSize: '11px' }} onClick={handleLoadSkin}>
+                  <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'rgba(255,255,255,0.05)', padding: '4px 10px', borderRadius: '20px', border: '1px solid var(--border-glass)' }}>
+                      <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Outer Layer</span>
+                      <button
+                        onClick={() => setShowOuterLayer(!showOuterLayer)}
+                        style={{
+                          width: '32px',
+                          height: '18px',
+                          borderRadius: '10px',
+                          background: showOuterLayer ? 'var(--primary)' : '#444',
+                          border: 'none',
+                          position: 'relative',
+                          cursor: 'pointer',
+                          transition: 'background 0.3s'
+                        }}
+                      >
+                        <div style={{
+                          width: '14px',
+                          height: '14px',
+                          borderRadius: '50%',
+                          background: 'white',
+                          position: 'absolute',
+                          top: '2px',
+                          left: showOuterLayer ? '16px' : '2px',
+                          transition: 'left 0.3s'
+                        }} />
+                      </button>
+                    </div>
+                    <button className="btn btn-secondary" style={{ padding: '4px 12px', fontSize: '11px', borderRadius: '20px' }} onClick={handleLoadSkin}>
                       Load Skin File
                     </button>
                   </div>

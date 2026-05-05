@@ -53,7 +53,8 @@ body {
   z-index: 10;
 }
 
-.skin-col, .template-col {
+.skin-col,
+.template-col {
   padding: 0;
   overflow: hidden;
   align-items: center;
@@ -574,7 +575,7 @@ select option {
   position: relative;
   width: 100%;
   aspect-ratio: 1/1;
-  background: repeating-conic-gradient(rgba(255,255,255,0.03) 0% 25%, transparent 0% 50%) 50% / 40px 40px;
+  background: repeating-conic-gradient(rgba(255, 255, 255, 0.03) 0% 25%, transparent 0% 50%) 50% / 40px 40px;
   border-radius: 12px;
   overflow: hidden;
   border: 2px solid var(--primary);
