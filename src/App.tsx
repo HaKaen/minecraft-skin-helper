@@ -500,7 +500,6 @@ function App() {
       updateViewerSkin();
     }
   };
-  };
 
   const updateHoveredPart = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!editorCanvasRef.current) return;

@@ -87,7 +87,7 @@ export function classifyBodyPalette(colors: string[]): LabeledColor[] {
   
   // Usually, the first a few dominant colors from k-means stand for shirt or pants pants
   // Let's analyze based on saturation & lightness to find a jacket/shirt vs generic pants.
-  return hslColors.map(({ hex, h, s, l }, idx) => {
+  return hslColors.map(({ hex, s, l }, idx) => {
     let label = "Clothing Detail";
     let confidence: "high" | "medium" | "low" = "low";
 
